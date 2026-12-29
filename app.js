@@ -25,7 +25,6 @@ function login(){
     </div></section></main>`;
 }
 function stats(key){
-  if(!canSee(role,key)) return 'Немає доступу';
   switch(key){
     case 'shop':return `Активних партій · ${active().length}`;
     case 'stock':return `Готових пляшок · ${n(db.stock.ready)}`;
@@ -57,9 +56,8 @@ function logs(rows){
 function overview(){
   const list=db.logs.filter(r=>canSee(role,actions[r.action][0]));
   return `<div class="intro"><h1>Робочий кабінет</h1><span>${i('CalendarDays',17)} ${date(Date.now(),true)}</span></div>
-    <div class="cards">${Object.entries(areas).map(([key,[title,icon,color]])=>{
-      const locked=!canSee(role,key);
-      return `<a class="card ${locked?'muted':''}" ${locked?'aria-disabled="true"':`href="#${role}/${key}"`}>${tile(icon,color)}${i(locked?'LockKeyhole':'ArrowUpRight',20)}<h2>${title}</h2><span>${stats(key)}</span></a>`;
+    <div class="cards">${Object.entries(areas).filter(([key])=>canSee(role,key)).map(([key,[title,icon,color]])=>{
+      return `<a class="card" href="#${role}/${key}">${tile(icon,color)}${i('ArrowUpRight',20)}<h2>${title}</h2><span>${stats(key)}</span></a>`;
     }).join('')}</div>
     <div class="intro recent"><h2>Останні операції</h2><a href="#${role}/history">${i('History',17)} Весь журнал</a></div>${logs(list.slice(0,5))}`;
 }

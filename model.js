@@ -15,7 +15,7 @@ const actions = {
   adjust:['stock','Коригування'], buy:['costs','Закупівля'], expense:['costs','Адмінвитрата'],
   sell:['sales','Новий продаж'], send:['sales','Передати на реалізацію'], pay:['sales','Отримати оплату']
 };
-const canSee = (role,area) => role in roles && (role !== 'worker' || ['shop','stock'].includes(area));
+const canSee = (role,area) => Object.hasOwn(roles,role) && (role !== 'worker' || ['shop','stock','history'].includes(area));
 function canDo(role,action) {
   if (!Object.hasOwn(actions,action)) return false;
   return role === 'admin' || (role === 'worker' && ['shift','batch'].includes(action))

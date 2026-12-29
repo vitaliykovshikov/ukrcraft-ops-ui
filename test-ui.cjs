@@ -25,9 +25,13 @@ async function test() {
     const state = () => page.evaluate(()=>JSON.parse(localStorage.getItem('ukrcraft.ui.demo.v1')));
     for(const width of [320,390,768,1440]){
       await page.setViewportSize({width,height:820});
-      for(const hash of ['login','admin','admin/shop','admin/stock','admin/costs','admin/sales','admin/history']){
+      for(const hash of ['login','worker','finance','admin','admin/shop','admin/stock','admin/costs','admin/sales','admin/history']){
         await go(hash);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,hash);
+        if(['admin','worker','finance'].includes(hash)){
+          const expected=hash==='worker'?['Цех','Склад']:['Цех','Склад','Витрати','Продажі'];
+          assert.deepEqual(await page.locator('.card h2').allTextContents(),expected);
+        }
       }
     }
     await page.setViewportSize({width:390,height:844});
@@ -49,8 +53,14 @@ async function test() {
     await click('.list [data-stock]');
     assert.doesNotMatch(await page.innerText('dialog'),/₴/);
     await click('[data-close]');
-    await go('worker/sales');
-    assert.equal(await page.locator('[data-action=sell]').count(),0);
+    for(const hash of ['worker/sales','worker/costs/1']){
+      await go(hash);
+      assert.deepEqual(await page.locator('.card h2').allTextContents(),['Цех','Склад']);
+      assert.doesNotMatch(await page.innerText('main'),/₴|Продажі|Витрати|Немає доступу/);
+    }
+    await click('[href="#worker/history"]');
+    await page.waitForSelector('#search');
+    assert.doesNotMatch(await page.innerText('main'),/₴|Продаж|Закупівля/);
     await click('.switch');
     await click('[href="#finance"]');
     await click('[href="#finance/costs"]');
