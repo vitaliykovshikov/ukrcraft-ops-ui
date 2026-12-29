@@ -184,3 +184,28 @@ output{font-weight:600}
   .mobile{display:inline}
   .login aside{background-position:center 35%;background-image:linear-gradient(130deg,#00271ff2,transparent 70%),url(assets/still.webp)}
 }
+.account-nav{display:flex;gap:5px;width:fit-content;margin:24px 0 30px;padding:5px;background:#e8ede7;border-radius:14px}
+.account-nav a{padding:10px 24px;border-radius:10px;font-weight:600;color:var(--secondary);text-align:center}
+.account-nav a:hover{color:var(--green)}
+.account-nav [aria-current]{color:var(--green);background:white;box-shadow:var(--shadow)}
+#balance-period{padding:10px 12px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:inherit}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
+.totals>div{padding:22px;border-radius:16px;border:1px solid var(--line);background:white;color:var(--secondary);font-size:14px}
+.totals .net{background:var(--green);border-color:var(--green);color:#e4f1eb}
+.totals strong{display:block;margin-top:6px;font-size:clamp(23px,2.6vw,34px);font-weight:600;letter-spacing:-.7px;overflow-wrap:anywhere}
+.net strong{color:white}
+#cashflow h2.recent{margin-top:32px}
+@media(max-width:760px){
+  .cards .card:nth-child(3){grid-column:1/-1;grid-template-columns:auto 1fr auto;align-items:center;column-gap:14px}
+  .card:nth-child(3) .tile,.card:nth-child(3)>svg{grid-row:1/3}
+  .card:nth-child(3)>svg{grid-column:3}
+  .card:nth-child(3) h2,.card:nth-child(3)>span:last-child{grid-column:2;margin:0}
+  .account-nav{width:100%;margin:20px 0;gap:2px}
+  .account-nav a{flex:1;padding:10px 3px;font-size:14px}
+  #balance-period{font-size:14px}
+  .totals{grid-template-columns:1fr 1fr;gap:10px}
+  .totals>div{padding:14px;font-size:13px}
+  .totals .net{grid-column:1/-1}
+  .totals strong{font-size:21px}
+  .net strong{font-size:29px}
+}

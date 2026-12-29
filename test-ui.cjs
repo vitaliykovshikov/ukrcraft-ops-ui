@@ -23,14 +23,19 @@ async function test() {
       await page.waitForSelector('dialog',{state:'hidden'});
     };
     const state = () => page.evaluate(()=>JSON.parse(localStorage.getItem('ukrcraft.ui.demo.v1')));
+    const totals = async () => (await page.locator('.totals strong').allTextContents()).map(v=>Number(v.replace(/[\s₴]/g,'')));
     for(const width of [320,390,768,1440]){
       await page.setViewportSize({width,height:820});
-      for(const hash of ['login','worker','finance','admin','admin/shop','admin/stock','admin/costs','admin/sales','admin/history']){
+      for(const hash of ['login','worker','finance','admin','admin/shop','admin/stock','admin/accounting','admin/accounting/costs','admin/accounting/sales','admin/history']){
         await go(hash);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,hash);
         if(['admin','worker','finance'].includes(hash)){
-          const expected=hash==='worker'?['Цех','Склад']:['Цех','Склад','Витрати','Продажі'];
+          const expected=hash==='worker'?['Цех','Склад']:['Цех','Склад','Бухгалтерія'];
           assert.deepEqual(await page.locator('.card h2').allTextContents(),expected);
+        }
+        if(hash==='admin/accounting'){
+          assert.deepEqual(await totals(),[-410,3600,4010]);
+          assert.deepEqual(await page.locator('.account-nav a').allTextContents(),['Баланс','Витрати','Продажі']);
         }
       }
     }
@@ -53,17 +58,22 @@ async function test() {
     await click('.list [data-stock]');
     assert.doesNotMatch(await page.innerText('dialog'),/₴/);
     await click('[data-close]');
-    for(const hash of ['worker/sales','worker/costs/1']){
+    for(const hash of ['worker/accounting','worker/accounting/costs','worker/accounting/sales','worker/sales','worker/costs/1']){
       await go(hash);
       assert.deepEqual(await page.locator('.card h2').allTextContents(),['Цех','Склад']);
-      assert.doesNotMatch(await page.innerText('main'),/₴|Продажі|Витрати|Немає доступу/);
+      assert.doesNotMatch(await page.innerText('main'),/₴|Продажі|Витрати|Бухгалтерія|Баланс|Немає доступу/);
     }
     await click('[href="#worker/history"]');
     await page.waitForSelector('#search');
     assert.doesNotMatch(await page.innerText('main'),/₴|Продаж|Закупівля/);
     await click('.switch');
     await click('[href="#finance"]');
-    await click('[href="#finance/costs"]');
+    await click('[href="#finance/accounting"]');
+    await page.selectOption('#balance-period','today');
+    assert.equal((await totals()).length,3);
+    await page.selectOption('#balance-period','all');
+    assert.deepEqual(await totals(),[-410,3600,4010]);
+    await click('[href="#finance/accounting/costs"]');
     await click('[data-action=buy]');
     await fill('qty',25);await fill('name','Млин');await fill('total',500);
     await save();
@@ -74,7 +84,10 @@ async function test() {
     await page.selectOption('#period','today');
     assert.match(await page.innerText('dialog'),/Загальні витрати/);
     await click('[data-close]');
-    await go('finance/sales');
+    await click('[href="#finance/accounting"]');
+    await page.waitForSelector('.totals');
+    assert.deepEqual(await totals(),[-3410,3600,7010]);
+    await click('[href="#finance/accounting/sales"]');
     await click('[data-action=sell]');
     await fill('name','Прототип');await fill('qty',999);
     await click('[type=submit]');
@@ -83,10 +96,15 @@ async function test() {
     assert.equal((await state()).stock.ready,184);
     await click('[data-action=send]');
     await fill('name','Тест');await fill('qty',5);await save();
+    await go('finance/accounting');
+    assert.deepEqual(await totals(),[-2610,4400,7010]);
+    await click('[href="#finance/accounting/sales"]');
     await click('[data-action=pay]');
     await fill('qty',2);await save();
     assert.equal((await state()).stock.ready,179);
-    await go('finance/sales/3');
+    await go('finance/accounting');
+    assert.deepEqual(await totals(),[-1810,5200,7010]);
+    await go('finance/accounting/sales/3');
     await click('[data-doc]');
     await page.waitForSelector('[data-print]');
     await click('[data-close]');

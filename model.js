@@ -2,14 +2,17 @@
 const roles = {
   admin: ['Адміністратор','Усі розділи та коригування','ShieldCheck','green'],
   worker: ['Робітник цеху','Виробництво та склад','HardHat','orange'],
-  finance: ['Бухгалтер','Витрати, продажі та звіти','Calculator','purple']
+  finance: ['Бухгалтер','Баланс, витрати та продажі','Calculator','purple']
 };
 const areas = {
   shop: ['Цех','Factory','orange',['Партії','Журнал змін']],
   stock: ['Склад','Warehouse','green',['Залишки','Рух товарів']],
+  accounting: ['Бухгалтерія','Calculator','purple',[]],
   costs: ['Витрати','ReceiptText','purple',['Усі витрати','Закупівлі','Адміністративні','Постачальники']],
   sales: ['Продажі','ShoppingBag','blue',['Замовлення','На реалізації','Контрагенти','Накладні']]
 };
+const homeAreas=['shop','stock','accounting'];
+const accountingTabs={accounting:'Баланс',costs:'Витрати',sales:'Продажі'};
 const actions = {
   shift:['shop','Записати зміну'], batch:['shop','Нова партія'],
   adjust:['stock','Коригування'], buy:['costs','Закупівля'], expense:['costs','Адмінвитрата'],
@@ -52,6 +55,21 @@ const quantity = (id,value) => `${n(value)} ${items[id][1]}`;
 const sum = (rows, key) => rows.reduce((total,row)=>total+(row[key]||0),0);
 const round = v => Math.round(v*1000)/1000;
 const amount = v => Math.round(v*100)/100;
+const periods={all:'За весь період',today:'Сьогодні',week:'Останні 7 днів',month:'Цей місяць'};
+function forPeriod(rows,period){
+  if(period==='all')return rows;
+  const start=new Date();
+  start.setHours(0,0,0,0);
+  if(period==='week')start.setDate(start.getDate()-6);
+  if(period==='month')start.setDate(1);
+  return rows.filter(r=>r.date>=start.getTime());
+}
+function cashFlow(logs,period='all'){
+  const rows=forPeriod(logs,period).filter(r=>['sell','pay','buy','expense'].includes(r.action));
+  const totalFor=section=>amount(sum(rows.filter(r=>actions[r.action][0]===section),'total'));
+  const income=totalFor('sales'),expenses=totalFor('costs');
+  return {rows,income,expenses,net:amount(income-expenses)};
+}
 function seed(){
   const now=Date.now();
   const logs=[

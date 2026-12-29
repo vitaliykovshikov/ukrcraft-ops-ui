@@ -3,7 +3,7 @@ const app=document.querySelector('#app'), modal=document.querySelector('#dialog'
 const storageKey='ukrcraft.ui.demo.v1';
 let db=seed(), timer, persistent=true;
 try{db=JSON.parse(localStorage.getItem(storageKey))||db}catch{persistent=false}
-let role,area,tab;
+let role,area,tab,balancePeriod='all';
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const i=(id,size=20)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[id]}</svg>`;
 const tile=(icon,color)=>`<span class="tile ${color}">${i(icon,25)}</span>`;
@@ -28,6 +28,7 @@ function stats(key){
   switch(key){
     case 'shop':return `Активних партій · ${active().length}`;
     case 'stock':return `Готових пляшок · ${n(db.stock.ready)}`;
+    case 'accounting':return `Баланс · ${money(cashFlow(db.logs).net)}`;
     case 'costs':return money(sum(records('costs'),'total'));
     case 'sales':return money(sum(records('sales'),'total'));
   }
@@ -47,16 +48,19 @@ function table(head,rows,empty='Записів поки немає'){
   return `<div class="list"><div class="row thead">${head.map(h=>`<span>${h}</span>`).join('')}<span></span></div>
     ${rows.map(([attr,a,b,c,d])=>`<button class="row" ${attr}><strong>${a}</strong><span>${b}</span><span>${c}</span><b>${d}</b>${i('ChevronRight',16)}</button>`).join('')||`<p class="empty">${empty}</p>`}</div>`;
 }
-function logs(rows){
+function logs(rows,signed=false){
   return table(['Операція','Партія або опис','Дата й час','Значення'],rows.map(r=>{
     const [,icon,color]=areas[actions[r.action][0]];
-    return [`data-log="${r.id}"`,`${tile(icon,color)}${logTitle(r)}`,esc(r.name),date(r.date),logValue(r)];
+    const income=actions[r.action][0]==='sales';
+    const value=signed?`<span class="${income?'in':'out'}">${income?'+':'−'}${money(r.total)}</span>`:logValue(r);
+    return [`data-log="${r.id}"`,`${tile(icon,color)}${logTitle(r)}`,esc(r.name),date(r.date),value];
   }));
 }
 function overview(){
   const list=db.logs.filter(r=>canSee(role,actions[r.action][0]));
   return `<div class="intro"><h1>Робочий кабінет</h1><span>${i('CalendarDays',17)} ${date(Date.now(),true)}</span></div>
-    <div class="cards">${Object.entries(areas).filter(([key])=>canSee(role,key)).map(([key,[title,icon,color]])=>{
+    <div class="cards">${homeAreas.filter(key=>canSee(role,key)).map(key=>{
+      const [title,icon,color]=areas[key];
       return `<a class="card" href="#${role}/${key}">${tile(icon,color)}${i('ArrowUpRight',20)}<h2>${title}</h2><span>${stats(key)}</span></a>`;
     }).join('')}</div>
     <div class="intro recent"><h2>Останні операції</h2><a href="#${role}/history">${i('History',17)} Весь журнал</a></div>${logs(list.slice(0,5))}`;
@@ -99,21 +103,44 @@ function sectionContent(){
     [`data-doc="${r.id}"`,`№ ${r.id}`,esc(r.name),date(r.date),quantity('ready',r.qty)]));
   return logs(list);
 }
+const pathFor=key=>`#${role}/${['costs','sales'].includes(key)?'accounting/':''}${key}`;
+function periodSelect(id,period){
+  return `<select aria-label="Період звіту" id="${id}">${Object.entries(periods).map(([k,v])=>`<option value="${k}" ${k===period?'selected':''}>${v}</option>`).join('')}</select>`;
+}
+function balanceView(){
+  const {rows,income,expenses,net}=cashFlow(db.logs,balancePeriod);
+  return `<div class="intro"><h2>Баланс</h2>${periodSelect('balance-period',balancePeriod)}</div>
+    <div class="totals">
+      <div class="net">Баланс за період<strong>${money(net)}</strong></div>
+      <div>Надходження<strong class="in">${money(income)}</strong></div>
+      <div>Витрати<strong class="out">${money(expenses)}</strong></div>
+    </div>
+    <p class="summary">Надходження мінус витрати за період. Товар на реалізації враховується після оплати.</p>
+    <h2 class="recent">Рух коштів</h2>${logs(rows,true)}`;
+}
 function section(){
   const [name,,,tabs]=areas[area]||['Журнал операцій',null,null,[]];
+  const financial=Object.hasOwn(accountingTabs,area);
+  const top=`<a class="back" href="#${role}">${i('ArrowLeft',18)} До кабінету</a>`+
+    (financial?`<h1>Бухгалтерія</h1><nav class="account-nav" aria-label="Бухгалтерія">${Object.entries(accountingTabs).map(([key,label])=>
+      `<a href="${pathFor(key)}" ${area===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`:'');
+  if(area==='accounting')return top+`<section id="cashflow">${balanceView()}</section>`;
+  const heading=financial?'h2':'h1';
   const keys=Object.keys(actions).filter(k=>actions[k][0]===area&&canDo(role,k));
   const shortcuts=keys.map((k,idx)=>idx===0?primary(k):`<button class="outline" data-action="${k}">${actions[k][1]}</button>`).join('')+
     (['sales','costs'].includes(area)?`<button class="outline" data-report>${i('ClipboardList',16)} Звіт</button>`:'');
-  return `<a class="back" href="#${role}">${i('ArrowLeft',18)} До кабінету</a>
-    <div class="intro"><h1>${name}</h1><div class="actions">${shortcuts}</div></div>
+  return `${top}
+    <div class="intro"><${heading}>${name}</${heading}><div class="actions">${shortcuts}</div></div>
     ${area!=='history'?`<div class="summary">${stats(area)}${['costs','sales'].includes(area)?' · за весь період':''}${!keys?' · лише перегляд':''}</div>`:''}
-    <div class="toolbar"><nav>${tabs.map((t,idx)=>`<a class="${idx===tab?'current':''}" href="#${role}/${area}/${idx}">${t}</a>`).join('')}</nav>
+    <div class="toolbar"><nav>${tabs.map((t,idx)=>`<a class="${idx===tab?'current':''}" href="${pathFor(area)}/${idx}">${t}</a>`).join('')}</nav>
     <label class="search">${i('Search',17)}<input type="search" id="search" placeholder="Пошук" aria-label="Пошук у списку"></label></div>
     ${sectionContent()}<p id="noresult" hidden>Збігів немає</p>`;
 }
 function render(){
   modal.close();
-  [role,area,tab]=location.hash.substring(1).split('/');
+  const route=location.hash.substring(1).split('/');
+  [role,area,tab]=route;
+  if(area==='accounting'&&['costs','sales'].includes(tab)) [area,tab]=route.slice(2);
   if(!Object.hasOwn(roles,role)) role=null;
   if(!canSee(role,area)||(!Object.hasOwn(areas,area)&&area!=='history')) area=null;
   tab=areas[area]?.[3]?.[Number(tab)]?Number(tab):0;
@@ -134,15 +161,10 @@ function show(title,html){
 }
 const pair=(label,v)=>`<div class="pair"><span>${label}</span><b>${v}</b></div>`;
 function report(period='all'){
-  const start=new Date();
-  start.setHours(0,0,0,0);
-  if(period==='week')start.setDate(start.getDate()-6);
-  if(period==='month')start.setDate(1);
-  const rows=records(area).filter(r=>period==='all'||r.date>=start.getTime());
+  const rows=forPeriod(records(area),period);
   const sales=area==='sales';
   const groups=sales?['sell','pay','send']:['buy','expense'];
-  const options={all:'За весь період',today:'Сьогодні',week:'Останні 7 днів',month:'Цей місяць'};
-  show('Звіт · '+areas[area][0],`<select aria-label="Період звіту" id="period">${Object.entries(options).map(([k,v])=>`<option value="${k}" ${k===period?'selected':''}>${v}</option>`).join('')}</select>`+
+  show('Звіт · '+areas[area][0],periodSelect('period',period)+
     groups.map(k=>{
       const group=rows.filter(r=>r.action===k);
       return pair(headline[k],(sales?quantity('ready',sum(group,'qty')):'')+
@@ -273,6 +295,12 @@ document.addEventListener('click',e=>{
   }
   if('reset' in d)show('Відновити демодані?',`<p>Додані вручну записи всіх ролей у цьому браузері буде видалено.</p><div class="actions"><button class="outline" data-close>Скасувати</button><button class="solid" data-confirm>Відновити</button></div>`);
   if('confirm' in d&&role==='admin'){db=seed();persist('Демодані відновлено')}
+});
+app.addEventListener('change',e=>{
+  if(e.target.id!=='balance-period')return;
+  balancePeriod=e.target.value;
+  app.querySelector('#cashflow').innerHTML=balanceView();
+  app.querySelector('#balance-period').focus({preventScroll:true});
 });
 app.addEventListener('input',e=>{
   if(e.target.id!=='search')return;
